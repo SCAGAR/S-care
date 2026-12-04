@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15112E">
+<title>Glow Quest</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<main id="app">
+  <section id="view-today" class="view active"></section>
+  <section id="view-calendar" class="view"></section>
+  <section id="view-photos" class="view"></section>
+  <section id="view-progress" class="view"></section>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+  <button data-tab="today" class="active"><span class="ti">✨</span><span>Today</span></button>
+  <button data-tab="calendar"><span class="ti">🗓️</span><span>Calendar</span></button>
+  <button data-tab="photos"><span class="ti">📸</span><span>Photos</span></button>
+  <button data-tab="progress"><span class="ti">🔥</span><span>Progress</span></button>
+</nav>
+
+<!-- Camera overlay -->
+<div id="camera" class="sheet hidden" aria-modal="true" role="dialog">
+  <div class="cam-top">
+    <button id="camClose" class="icon-btn" aria-label="Close">✕</button>
+    <div id="camTitle" class="cam-title">Front</div>
+    <button id="camFlip" class="icon-btn" aria-label="Switch camera">🔄</button>
+  </div>
+  <div class="cam-stage">
+    <video id="camVideo" playsinline autoplay muted></video>
+    <img id="camGhost" alt="">
+    <img id="camShot" alt="" class="hidden">
+    <div id="camCount" class="cam-count hidden">3</div>
+    <div class="cam-guide" id="camGuide"></div>
+  </div>
+  <div class="cam-controls">
+    <label class="ghost-ctl">Ghost <input id="ghostOpacity" type="range" min="0" max="70" value="35"></label>
+    <div class="cam-row" id="camRowShoot">
+      <button id="camTimer" class="pill-btn">⏱ 3s</button>
+      <button id="camShutter" class="shutter" aria-label="Take photo"></button>
+      <label class="pill-btn file-btn">🖼 Upload<input id="camFile" type="file" accept="image/*" hidden></label>
+    </div>
+    <div class="cam-row hidden" id="camRowReview">
+      <button id="camRetake" class="pill-btn">↺ Retake</button>
+      <button id="camKeep" class="btn-primary">Keep it ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- Photo viewer -->
+<div id="viewer" class="sheet hidden" role="dialog" aria-modal="true">
+  <div class="cam-top">
+    <button id="viewerClose" class="icon-btn" aria-label="Close">✕</button>
+    <div id="viewerTitle" class="cam-title"></div>
+    <button id="viewerDelete" class="icon-btn" aria-label="Delete photo">🗑</button>
+  </div>
+  <div class="viewer-stage"><img id="viewerImg" alt=""></div>
+</div>
+
+<!-- Confirm dialog -->
+<div id="confirm" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <p id="confirmText"></p>
+    <div class="modal-actions">
+      <button id="confirmNo" class="pill-btn">Cancel</button>
+      <button id="confirmYes" class="btn-danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
