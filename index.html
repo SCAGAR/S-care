@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#15112E">
+<meta name="theme-color" content="#0A0A0A">
 <title>Glow Quest</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -24,10 +24,10 @@
 </main>
 
 <nav class="tabbar" aria-label="Main">
-  <button data-tab="today" class="active"><span class="ti">✨</span><span>Today</span></button>
-  <button data-tab="calendar"><span class="ti">🗓️</span><span>Calendar</span></button>
-  <button data-tab="photos"><span class="ti">📸</span><span>Photos</span></button>
-  <button data-tab="progress"><span class="ti">🔥</span><span>Progress</span></button>
+  <button data-tab="today" class="active"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg><span>Today</span></button>
+  <button data-tab="calendar"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Calendar</span></button>
+  <button data-tab="photos"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Photos</span></button>
+  <button data-tab="progress"><svg viewBox="0 0 24 24"><path d="M4 19V13M10 19V8M16 19V11M22 19H2"/></svg><span>Progress</span></button>
 </nav>
 
 <!-- Camera overlay -->
@@ -35,7 +35,7 @@
   <div class="cam-top">
     <button id="camClose" class="icon-btn" aria-label="Close">✕</button>
     <div id="camTitle" class="cam-title">Front</div>
-    <button id="camFlip" class="icon-btn" aria-label="Switch camera">🔄</button>
+    <button id="camFlip" class="icon-btn" aria-label="Switch camera">⟲</button>
   </div>
   <div class="cam-stage">
     <video id="camVideo" playsinline autoplay muted></video>
@@ -47,13 +47,13 @@
   <div class="cam-controls">
     <label class="ghost-ctl">Ghost <input id="ghostOpacity" type="range" min="0" max="70" value="35"></label>
     <div class="cam-row" id="camRowShoot">
-      <button id="camTimer" class="pill-btn">⏱ 3s</button>
+      <button id="camTimer" class="pill-btn">3s timer</button>
       <button id="camShutter" class="shutter" aria-label="Take photo"></button>
-      <label class="pill-btn file-btn">🖼 Upload<input id="camFile" type="file" accept="image/*" hidden></label>
+      <label class="pill-btn file-btn">Upload<input id="camFile" type="file" accept="image/*" hidden></label>
     </div>
     <div class="cam-row hidden" id="camRowReview">
-      <button id="camRetake" class="pill-btn">↺ Retake</button>
-      <button id="camKeep" class="btn-primary">Keep it ✓</button>
+      <button id="camRetake" class="pill-btn">Retake</button>
+      <button id="camKeep" class="btn-primary">Keep</button>
     </div>
   </div>
 </div>
@@ -63,7 +63,7 @@
   <div class="cam-top">
     <button id="viewerClose" class="icon-btn" aria-label="Close">✕</button>
     <div id="viewerTitle" class="cam-title"></div>
-    <button id="viewerDelete" class="icon-btn" aria-label="Delete photo">🗑</button>
+    <button id="viewerDelete" class="pill-btn" aria-label="Delete photo">Delete</button>
   </div>
   <div class="viewer-stage"><img id="viewerImg" alt=""></div>
 </div>
