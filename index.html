@@ -66,6 +66,23 @@
     <button id="viewerDelete" class="pill-btn" aria-label="Delete photo">Delete</button>
   </div>
   <div class="viewer-stage"><img id="viewerImg" alt=""></div>
+  <div class="viewer-edit">
+    <select id="viewerAngle" aria-label="Angle"></select>
+    <input type="date" id="viewerDate" aria-label="Date">
+    <button id="viewerSave" class="btn-primary">Save</button>
+  </div>
+</div>
+
+<!-- Past photo importer -->
+<div id="importer" class="sheet hidden" role="dialog" aria-modal="true">
+  <div class="cam-top">
+    <button id="impClose" class="icon-btn" aria-label="Cancel">✕</button>
+    <div class="cam-title">Add past photos</div>
+    <span style="width:36px"></span>
+  </div>
+  <p class="small imp-note">Set the angle and the day each photo was taken. Dates are read from the photo when possible, so double-check them.</p>
+  <div id="impList" class="imp-list"></div>
+  <div class="cam-controls"><button id="impSave" class="btn-primary">Save photos</button></div>
 </div>
 
 <!-- Confirm dialog -->

@@ -22,6 +22,8 @@ const C = { ret:'var(--violet)', rest:'var(--grey)', keto:'var(--cyan)', exf:'va
 
 // ---------- state ----------
 let start = parse(store.get('gq.start', '2026-12-01'));
+let ext = Math.max(0, Math.min(8, parseInt(store.get('gq.ext', '1'), 10) || 0)); // extra weeks of 2-on-1-off before full routine
+const fullStartDay = () => 28 + ext * 7;
 const today = () => parse(ymd(new Date()));
 let sel = diff(start, today()) >= 0 ? today() : start;
 let calPage = 0;
@@ -41,14 +43,17 @@ function toggleDone(date, id) {
 function isRet(d, wd) {
   if (wd === 5) return false;          // Saturday: always rest
   if (d < 14) return d % 2 === 0;      // weeks 1–2: every other night
-  if (d < 28) return (d - 14) % 3 !== 2; // weeks 3–4: 2 on, 1 off
+  if (d < fullStartDay()) return (d - 14) % 3 !== 2; // weeks 3–4 (+ any extension): 2 on, 1 off
   return true;                         // week 5+: 6 nights
 }
 function phase(wk) {
   if (wk <= 2) return 'Ramp-up · every other night';
   if (wk <= 4) return 'Ramp-up · 2 on, 1 off';
+  if (wk <= 4 + ext) return 'Ramp-up · 2 on, 1 off (extended)';
   return 'Full routine';
 }
+// timeline week: during/after an extension, hold on the ramp-up tip, then shift later tips back
+const tlWeek = wk => wk <= 4 ? wk : wk <= 4 + ext ? 4 : wk - ext;
 const isPhotoDay = d => d >= 0 && d % 28 === 0;
 
 function plan(date) {
@@ -154,7 +159,7 @@ function taskHTML(t) {
 function renderToday() {
   const el = $('#view-today'), td = today();
   if (diff(start, sel) < 0) sel = start;
-  const p = plan(sel), tip = tipFor(p.wk);
+  const p = plan(sel), tip = tipFor(tlWeek(p.wk));
   const all = [...p.am, ...p.pm], done = all.filter(t => isDone(sel, t.id)).length, pct = Math.round(done / all.length * 100);
   const amDone = p.am.every(t => isDone(sel, t.id)), pmDone = p.pm.every(t => isDone(sel, t.id));
   const isToday = diff(sel, td) === 0;
@@ -200,7 +205,8 @@ function renderCalendar() {
   let g = WDS.map(w => `<div class="wd">${w}</div>`).join('');
   for (let w = 0; w < 8; w++) {
     const wk = w0 + w;
-    const band = { 1: 'Weeks 1–2 · Every other night', 3: 'Weeks 3–4 · 2 on, 1 off', 5: 'Week 5+ · Full routine' }[wk];
+    const fw = 5 + ext;
+    const band = wk === 1 ? 'Weeks 1–2 · Every other night' : wk === 3 ? `Weeks 3–${fw - 1} · 2 on, 1 off` : wk === fw ? `Week ${fw}+ · Full routine` : '';
     if (band) g += `<div class="band">${band}</div>`;
     for (let i = 0; i < 7; i++) {
       const date = addDays(base, w * 7 + i), d = diff(start, date);
@@ -244,7 +250,7 @@ function renderProgress() {
     if (diff(dt, td) === 0) cls += ' now';
     heat += `<i class="${cls}" title="${ymd(dt)}"></i>`;
   }
-  const wkNow = Math.floor(elapsed / 7) + 1;
+  const wkNow = tlWeek(Math.floor(elapsed / 7) + 1);
   el.innerHTML = `
     <div class="hero"><div><h1>Progress</h1><div class="sub">Day ${elapsed + 1} of your glow-up</div></div></div>
     <div class="stats">
@@ -267,7 +273,13 @@ function renderProgress() {
     <div class="card"><h2>Settings</h2>
       <div class="setrow"><label for="startIn">Day 1</label><input type="date" id="startIn" value="${ymd(start)}" style="max-width:180px"></div>
       <p class="small">Changing Day 1 restarts the ramp-up. Your ticks and photos are kept.</p>
+      <div class="setrow" style="margin-top:14px"><label>Extend ramp-up</label>
+        <span class="stepper"><button class="icon-btn" id="extMinus" aria-label="Shorter">−</button><b id="extVal">${ext} wk</b><button class="icon-btn" id="extPlus" aria-label="Longer">+</button></span></div>
+      <p class="small">Adds weeks of 2 on, 1 off if your skin needs more time. Full routine starts ${fmt(addDays(start, fullStartDay()))}.</p>
     </div>`;
+  const setExt = v => { ext = Math.max(0, Math.min(8, v)); store.set('gq.ext', String(ext)); toast(`Full routine starts ${fmt(addDays(start, fullStartDay()))}`); renderProgress(); };
+  $('#extMinus', el).onclick = () => setExt(ext - 1);
+  $('#extPlus', el).onclick = () => setExt(ext + 1);
   const si = $('#startIn', el);
   si.onchange = () => { if (!si.value) return; start = parse(si.value); store.set('gq.start', si.value); sel = diff(start, today()) >= 0 ? today() : start; calPage = 0; toast('Day 1 set to ' + fmt(start)); renderProgress(); };
 }
@@ -315,6 +327,7 @@ async function renderPhotos() {
   el.innerHTML = `
     <div class="hero"><div><h1>Photos</h1><div class="sub">Stored only on this phone · ${photos.length} photo${photos.length === 1 ? '' : 's'}</div></div></div>
     <div class="card photo-cta"><div class="txt"><b>${cta[1]}</b><span>${cta[2]}</span></div><button class="btn-primary" id="startSession">${todayDone ? 'Retake' : 'Start'}</button></div>
+    <div class="card photo-cta"><div class="txt"><b>Add past photos</b><span>From your gallery, saved on the day they were taken</span></div><label class="pill-btn file-btn">Choose<input type="file" id="pastFiles" accept="image/*" multiple hidden></label></div>
 
     <div class="card"><h2>Before / after</h2>
       <div class="angles">${ANGLES.map(a => `<button class="pill-btn ${a.id === cmpAngle ? 'on' : ''}" data-ang="${a.id}">${a.l}</button>`).join('')}</div>
@@ -340,6 +353,7 @@ async function renderPhotos() {
   if (sa) { sa.onchange = () => { cmpA = sa.value; renderPhotos(); }; sb.onchange = () => { cmpB = sb.value; renderPhotos(); }; bindCompare($('#cmp', el)); }
   $$('.thumb', el).forEach(t => t.onclick = () => openViewer(t.dataset.id));
   $('#exportBtn', el).onclick = exportZip;
+  $('#pastFiles', el).onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) openImporter(fs); };
 }
 function bindCompare(box) {
   const after = $('.after', box), h = $('.handle', box);
@@ -357,8 +371,18 @@ function openViewer(id) {
   const p = photos.find(x => x.id === id); if (!p) return;
   viewing = p; $('#viewerImg').src = urlFor(p);
   $('#viewerTitle').textContent = `${ANGLES.find(a => a.id === p.angle).l} · ${fmt(parse(p.date))}`;
+  $('#viewerAngle').innerHTML = ANGLES.map(a => `<option value="${a.id}" ${a.id === p.angle ? 'selected' : ''}>${a.l}</option>`).join('');
+  $('#viewerDate').value = p.date; $('#viewerDate').max = ymd(today());
   $('#viewer').classList.remove('hidden');
 }
+$('#viewerSave').onclick = async () => {
+  if (!viewing) return;
+  const date = $('#viewerDate').value, angle = $('#viewerAngle').value;
+  if (!date) return toast('Pick a date');
+  if (date === viewing.date && angle === viewing.angle) { $('#viewer').classList.add('hidden'); return; }
+  try { await dbPut({ ...viewing, date, angle }); toast('Photo updated'); } catch (e) { toast('Could not save'); }
+  $('#viewer').classList.add('hidden'); renderPhotos();
+};
 $('#viewerClose').onclick = () => $('#viewer').classList.add('hidden');
 $('#viewerDelete').onclick = () => {
   $('#confirmText').textContent = 'Delete this photo? This can’t be undone.';
@@ -369,6 +393,91 @@ $('#confirmYes').onclick = async () => {
   $('#confirm').classList.add('hidden');
   if (viewing) { await dbDel(viewing.id); urls.delete(viewing.id); viewing = null; }
   $('#viewer').classList.add('hidden'); toast('Photo deleted'); renderPhotos();
+};
+
+// ---------- past photo importer ----------
+async function exifDate(file) {
+  try {
+    const buf = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (buf.getUint16(0) !== 0xFFD8) return null;
+    let off = 2;
+    while (off + 4 < buf.byteLength) {
+      const marker = buf.getUint16(off), len = buf.getUint16(off + 2);
+      if (marker === 0xFFE1 && buf.getUint32(off + 4) === 0x45786966) { // "Exif"
+        const t = off + 10, le = buf.getUint16(t) === 0x4949;
+        const u16 = o => buf.getUint16(t + o, le), u32 = o => buf.getUint32(t + o, le);
+        const readStr = (o, n) => { let r = ''; for (let i = 0; i < n - 1; i++) r += String.fromCharCode(buf.getUint8(t + o + i)); return r; };
+        const scan = (ifd, want) => { const n = u16(ifd); for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (u16(e) === want) return e; } return null; };
+        const ifd0 = u32(4);
+        let str = null;
+        const exifPtr = scan(ifd0, 0x8769);
+        if (exifPtr) { const sub = u32(exifPtr + 8), e = scan(sub, 0x9003); if (e) str = readStr(u32(e + 8), u32(e + 4)); }
+        if (!str) { const e = scan(ifd0, 0x0132); if (e) str = readStr(u32(e + 8), u32(e + 4)); }
+        const m = str && str.match(/^(\d{4}):(\d{2}):(\d{2})/);
+        return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+      }
+      if ((marker & 0xFF00) !== 0xFF00) break;
+      off += 2 + len;
+    }
+  } catch (e) {}
+  return null;
+}
+async function shrink(file) {
+  try {
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) { src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); }
+    const w = src.width, h = src.height, k = Math.min(1, 1600 / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', .9));
+  } catch (e) { return file; }
+}
+let pending = [];
+async function openImporter(files) {
+  const max = ymd(today());
+  pending = [];
+  for (const f of files) {
+    let date = await exifDate(f);
+    if (!date && f.lastModified) date = ymd(new Date(f.lastModified));
+    if (!date || date > max) date = max;
+    pending.push({ file: f, url: URL.createObjectURL(f), date, angle: 'front' });
+  }
+  renderImporter(); $('#importer').classList.remove('hidden');
+}
+function renderImporter() {
+  const max = ymd(today());
+  $('#impList').innerHTML = pending.map((p, i) => `
+    <div class="imp-item" data-i="${i}">
+      <img src="${p.url}" alt="">
+      <div class="imp-fields">
+        <div class="angles">${ANGLES.map(a => `<button class="pill-btn ${a.id === p.angle ? 'on' : ''}" data-ang="${a.id}">${a.l}</button>`).join('')}</div>
+        <input type="date" value="${p.date}" max="${max}" aria-label="Date taken">
+        <button class="imp-remove" aria-label="Remove">Remove</button>
+      </div>
+    </div>`).join('') || '<div class="empty">No photos selected.</div>';
+  $$('.imp-item').forEach(row => {
+    const i = +row.dataset.i;
+    $$('[data-ang]', row).forEach(b => b.onclick = () => { pending[i].angle = b.dataset.ang; renderImporter(); });
+    $('input[type=date]', row).onchange = e => { pending[i].date = e.target.value; };
+    $('.imp-remove', row).onclick = () => { pending.splice(i, 1); renderImporter(); };
+  });
+  $('#impSave').textContent = pending.length ? `Save ${pending.length} photo${pending.length === 1 ? '' : 's'}` : 'Save photos';
+}
+$('#impClose').onclick = () => { $('#importer').classList.add('hidden'); pending = []; };
+$('#impSave').onclick = async () => {
+  if (!pending.length) return;
+  if (pending.some(p => !p.date)) return toast('Every photo needs a date');
+  const btn = $('#impSave'); btn.disabled = true; btn.textContent = 'Saving…';
+  let n = 0;
+  for (const [i, p] of pending.entries()) {
+    try { const blob = await shrink(p.file); await dbPut({ id: `${p.date}_${p.angle}_${Date.now()}_${i}`, date: p.date, angle: p.angle, ts: Date.now() + i, blob }); n++; } catch (e) {}
+  }
+  btn.disabled = false; pending = [];
+  $('#importer').classList.add('hidden');
+  toast(n ? `Added ${n} photo${n === 1 ? '' : 's'}` : 'Could not save photos');
+  if (n) buzz(15);
+  renderPhotos();
 };
 
 // ---------- camera session ----------
