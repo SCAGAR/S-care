@@ -28,7 +28,7 @@ This repo is **public**. Never commit personal details, photos, or anything priv
 
 ## Release rule (important)
 
-**Every time any app file changes, bump `VERSION` in `sw.js`** (`gq-v5` → `gq-v6`, etc.). Without the bump, installed copies keep serving the old cached files. After deploying, the user may need to close and reopen the app twice.
+**Every time any app file changes, bump `VERSION` in `sw.js`** (currently `gq-v6`; next is `gq-v7`). Without the bump, installed copies keep serving the old cached files. After deploying, the user may need to close and reopen the app twice.
 
 Deploy = commit and push to `main`. GitHub Pages rebuilds in ~1–2 minutes.
 
@@ -45,6 +45,8 @@ localStorage:
 - `gq.start`: Day 1 date, `YYYY-MM-DD` (default `2026-12-01`)
 - `gq.done`: JSON map `{ "YYYY-MM-DD": ["taskId", ...] }` of ticked tasks
 - `gq.ext`: integer 0–8, extra weeks of the 2-on/1-off Differin phase (default 1)
+- `gq.breaks`: JSON array `[{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD" }]` (inclusive) of Differin breaks, edited in Settings
+- `gq.mig6`: one-time migration flag (v6 seeded a Dec 28–31 break and set `gq.ext` to at least 2)
 
 IndexedDB: database `glowquest` v1, store `photos` (keyPath `id`, index `angle`). Record: `{ id, date: 'YYYY-MM-DD', angle: 'front'|'left'|'right'|'crown', ts: number, blob: Blob (JPEG, max 1600 px) }`.
 
@@ -56,11 +58,15 @@ Day index `d` = days since Day 1 (0-based). Weekday `wd`: 0 = Mon … 6 = Sun.
 
 Differin (adapalene) nights, `isRet(d, wd)`:
 - Saturday (`wd === 5`) is always a rest night.
+- Inside a break (`breakState(date).kind === 'break'`): no Differin.
+- For 7 days after a break ends (`'reramp'`): every other night, starting the first day after.
 - Weeks 1–2 (`d < 14`): every other night (`d % 2 === 0`).
 - 2 on / 1 off from `d = 14` until `fullStartDay() = 28 + ext * 7`: Differin unless `(d - 14) % 3 === 2`.
 - After that: every night except Saturday.
 
 Morning (every day): water rinse (Saturday: Melano CC enzyme wash instead) → Melano CC vitamin C serum → Torriden serum (optional) → Anua lotion → Biore UV Aqua Rich sunscreen. Photo-day task every 28 days.
+
+Under-eye rule (permanent): vitamin C and Differin stay a finger-width from the eyes; Curél (or Vaseline) goes under the eyes.
 
 Night (every day): shower (Mon/Wed/Fri: Nizoral ketoconazole shampoo, leave on 3–5 min; other days regular shampoo) + Curél foaming face wash → Cetaphil body lotion → Sunday only: scalp derma-stamp (1.0 mm) → Differin (pea-size, dry face) **or** Torriden toner + serum on non-Differin nights → Curél cream → pimple patch if needed → pills (as labeled in the app).
 

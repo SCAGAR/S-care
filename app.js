@@ -24,6 +24,25 @@ const C = { ret:'var(--violet)', rest:'var(--grey)', keto:'var(--cyan)', exf:'va
 let start = parse(store.get('gq.start', '2026-12-01'));
 let ext = Math.max(0, Math.min(8, parseInt(store.get('gq.ext', '1'), 10) || 0)); // extra weeks of 2-on-1-off before full routine
 const fullStartDay = () => 28 + ext * 7;
+// Differin breaks: [{from:'YYYY-MM-DD', to:'YYYY-MM-DD'}], inclusive. No Differin during a break,
+// then every other night for RERAMP_DAYS before the normal schedule resumes.
+const RERAMP_DAYS = 7;
+let breaks = [];
+try { breaks = JSON.parse(store.get('gq.breaks', '[]')) || []; } catch (e) { breaks = []; }
+const saveBreaks = () => { breaks.sort((a, b) => a.from < b.from ? -1 : 1); store.set('gq.breaks', JSON.stringify(breaks)); };
+// one-time migration (v6): Dec 2026 under-eye irritation -> break Dec 28-31, ramp-up extended to 2 weeks
+if (store.get('gq.mig6', null) === null) {
+  if (ymd(start) === '2026-12-01' && !breaks.length) { breaks = [{ from: '2026-12-28', to: '2026-12-31' }]; saveBreaks(); }
+  if (ymd(start) === '2026-12-01' && ext < 2) { ext = 2; store.set('gq.ext', '2'); }
+  store.set('gq.mig6', '1');
+}
+function breakState(date) {
+  const k = ymd(date);
+  if (breaks.some(b => k >= b.from && k <= b.to)) return { kind: 'break' };
+  let since = 0;
+  for (const b of breaks) { const n = diff(parse(b.to), date); if (n >= 1 && n <= RERAMP_DAYS && (!since || n < since)) since = n; }
+  return since ? { kind: 'reramp', since } : { kind: 'none' };
+}
 const today = () => parse(ymd(new Date()));
 let sel = diff(start, today()) >= 0 ? today() : start;
 let calPage = 0;
@@ -42,6 +61,9 @@ function toggleDone(date, id) {
 // ---------- the plan ----------
 function isRet(d, wd) {
   if (wd === 5) return false;          // Saturday: always rest
+  const bs = breakState(addDays(start, d));
+  if (bs.kind === 'break') return false;                 // Differin break
+  if (bs.kind === 'reramp') return (bs.since - 1) % 2 === 0; // restart: every other night
   if (d < 14) return d % 2 === 0;      // weeks 1–2: every other night
   if (d < fullStartDay()) return (d - 14) % 3 !== 2; // weeks 3–4 (+ any extension): 2 on, 1 off
   return true;                         // week 5+: 6 nights
@@ -55,14 +77,26 @@ function phase(wk) {
 // timeline week: during/after an extension, hold on the ramp-up tip, then shift later tips back
 const tlWeek = wk => wk <= 4 ? wk : wk <= 4 + ext ? 4 : wk - ext;
 const isPhotoDay = d => d >= 0 && d % 28 === 0;
+function phaseFor(date, wk) {
+  const bs = breakState(date);
+  if (bs.kind === 'break') return 'Differin break';
+  if (bs.kind === 'reramp') return 'Restarting · every other night';
+  return phase(wk);
+}
+function tipForDate(date, wk) {
+  const bs = breakState(date);
+  if (bs.kind === 'break') return { t: 'Differin break', p: 'Let the under-eye skin recover. Curél or plain Vaseline under the eyes. Keep vitamin C and Differin away from them.' };
+  if (bs.kind === 'reramp') return { t: 'Back on Differin', p: 'Every other night for a week. Curél under the eyes first, Differin a finger-width away. Pause again if it burns.' };
+  return tipFor(tlWeek(wk));
+}
 
 function plan(date) {
   const d = diff(start, date), wk = Math.floor(d / 7) + 1, wd = wdOf(date);
   const am = [], pm = [], tags = [];
   if (wd === 5) { am.push({ id:'enzyme', e:'🧽', t:'Melano CC enzyme wash', n:'Weekly exfoliation. Skip if your face is irritated', c:'exf' }); tags.push('exf'); }
   else am.push({ id:'rinse', e:'💧', t:'Rinse face with water', n:'Curél wash only if you woke up oily', c:'base' });
-  am.push({ id:'vitc', e:'🍋', t:'Melano CC serum', n:'3–4 drops, whole face', c:'base' });
-  am.push({ id:'hyd', e:'🫧', t:'Torriden serum → Anua lotion', n:'Torriden is optional', c:'base' });
+  am.push({ id:'vitc', e:'🍋', t:'Melano CC serum', n:'3–4 drops. Stay a finger-width below the eyes', c:'base' });
+  am.push({ id:'hyd', e:'🫧', t:'Torriden serum → Anua lotion', n:'Torriden optional. Curél under the eyes', c:'base' });
   am.push({ id:'spf', e:'☀️', t:'Biore sunscreen', n:'2 finger-lengths, face + neck', c:'sun' });
   if (isPhotoDay(d)) { am.push({ id:'photo', e:'📸', t:'Progress photos', n:'Front, left, right, crown. Photos tab', c:'photo' }); tags.push('photo'); }
 
@@ -70,9 +104,9 @@ function plan(date) {
   else pm.push({ id:'shower', e:'🚿', t:'Shower: regular shampoo', n:'Wash face with Curél foaming wash', c:'base' });
   pm.push({ id:'body', e:'🧴', t:'Cetaphil lotion, body', n:'Right after towelling off, skin still damp', c:'base' });
   if (wd === 6) { pm.push({ id:'stamp', e:'📍', t:'Scalp derma-stamp', n:'Hair dry. 1.0 mm, crown + temples. Alcohol before + after', c:'stamp' }); tags.push('stamp'); }
-  if (isRet(d, wd)) { pm.push({ id:'ret', e:'💜', t:'Differin, pea-size', n:'Face fully dry (~10 min). Avoid eyes, nostrils, lips', c:'ret' }); tags.unshift('ret'); }
-  else { pm.push({ id:'tor', e:'🌊', t:'Torriden toner + serum', n: wd === 5 ? 'Rest night: no Differin' : 'No Differin tonight', c:'rest' }); tags.unshift('rest'); }
-  pm.push({ id:'cream', e:'🫙', t:'Curél cream', n:'Face. Seals everything in', c:'base' });
+  if (isRet(d, wd)) { pm.push({ id:'ret', e:'💜', t:'Differin, pea-size', n:'Dry face. Curél under eyes first, stay a finger-width from them', c:'ret' }); tags.unshift('ret'); }
+  else { pm.push({ id:'tor', e:'🌊', t:'Torriden toner + serum', n: breakState(date).kind === 'break' ? 'Differin break: let skin recover' : wd === 5 ? 'Rest night: no Differin' : 'No Differin tonight', c:'rest' }); tags.unshift('rest'); }
+  pm.push({ id:'cream', e:'🫙', t:'Curél cream', n:'Face + under eyes. Vaseline there if it stings', c:'base' });
   pm.push({ id:'patch', e:'🩹', t:'Pimple patch', n:'Only on active spots', c:'base' });
   pm.push({ id:'pills', e:'💊', t:'Pills', n:'Minoxidil + finasteride + One A Day', c:'pill' });
   return { d, wk, wd, am, pm, tags };
@@ -159,7 +193,7 @@ function taskHTML(t) {
 function renderToday() {
   const el = $('#view-today'), td = today();
   if (diff(start, sel) < 0) sel = start;
-  const p = plan(sel), tip = tipFor(tlWeek(p.wk));
+  const p = plan(sel), tip = tipForDate(sel, p.wk);
   const all = [...p.am, ...p.pm], done = all.filter(t => isDone(sel, t.id)).length, pct = Math.round(done / all.length * 100);
   const amDone = p.am.every(t => isDone(sel, t.id)), pmDone = p.pm.every(t => isDone(sel, t.id));
   const isToday = diff(sel, td) === 0;
@@ -167,7 +201,7 @@ function renderToday() {
   el.innerHTML = `
     <div class="hero">
       <div><h1>${isToday ? 'Today' : WDL[p.wd]}</h1><div class="sub">${isToday ? WDL[p.wd] + ', ' : ''}${fmt(sel)} · Week ${p.wk} · Day ${p.d + 1}</div>
-        <div style="margin-top:8px"><span class="chip v">${phase(p.wk)}</span></div></div>
+        <div style="margin-top:8px"><span class="chip v">${phaseFor(sel, p.wk)}</span></div></div>
       <div class="daynav"><button class="icon-btn" id="dPrev" aria-label="Previous day">‹</button>${isToday ? '' : '<button class="icon-btn" id="dToday" aria-label="Today">●</button>'}<button class="icon-btn" id="dNext" aria-label="Next day">›</button></div>
     </div>
     <div class="ringwrap"><div class="ring" style="--p:${pct}"><span>${pct}%</span></div><div class="msg"><b>${ringMsg[0]}</b><span>${ringMsg[1]}</span></div></div>
@@ -276,7 +310,19 @@ function renderProgress() {
       <div class="setrow" style="margin-top:14px"><label>Extend ramp-up</label>
         <span class="stepper"><button class="icon-btn" id="extMinus" aria-label="Shorter">−</button><b id="extVal">${ext} wk</b><button class="icon-btn" id="extPlus" aria-label="Longer">+</button></span></div>
       <p class="small">Adds weeks of 2 on, 1 off if your skin needs more time. Full routine starts ${fmt(addDays(start, fullStartDay()))}.</p>
+      <div class="setrow" style="margin-top:14px"><label>Differin breaks</label></div>
+      ${breaks.length ? breaks.map((b, i) => `<div class="setrow"><span>${fmt(parse(b.from))}${b.to !== b.from ? ' – ' + fmt(parse(b.to)) : ''}</span><button class="pill-btn" data-brk="${i}">Remove</button></div>`).join('') : '<p class="small">None</p>'}
+      <div class="selrow"><input type="date" id="brkFrom" aria-label="Break start" value="${ymd(today())}"><input type="date" id="brkTo" aria-label="Break end"></div>
+      <button class="pill-btn" id="brkAdd">Add break</button>
+      <p class="small">No Differin on break days, then every other night for a week before the normal schedule picks back up. Use it when skin burns or peels.</p>
     </div>`;
+  $$('[data-brk]', el).forEach(b => b.onclick = () => { breaks.splice(+b.dataset.brk, 1); saveBreaks(); toast('Break removed'); renderProgress(); });
+  $('#brkAdd', el).onclick = () => {
+    const f = $('#brkFrom', el).value, t = $('#brkTo', el).value || f;
+    if (!f) return toast('Pick a start date');
+    if (t < f) return toast('End date is before start');
+    breaks.push({ from: f, to: t }); saveBreaks(); toast(`Break added. Differin resumes ${fmt(addDays(parse(t), 1))}`); renderProgress();
+  };
   const setExt = v => { ext = Math.max(0, Math.min(8, v)); store.set('gq.ext', String(ext)); toast(`Full routine starts ${fmt(addDays(start, fullStartDay()))}`); renderProgress(); };
   $('#extMinus', el).onclick = () => setExt(ext - 1);
   $('#extPlus', el).onclick = () => setExt(ext + 1);
@@ -588,4 +634,4 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tab === 'today') renderToday(); });
 render();
-window.__gq = { plan, isRet, makeZip, crc32 }; // for testing
+window.__gq = { plan, isRet, breakState, makeZip, crc32 }; // for testing
